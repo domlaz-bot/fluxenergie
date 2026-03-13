@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Préparation CRPE : Flux d'Énergie (Chaîne d'action)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome pour les icônes -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SortableJS pour un glisser-déposer robuste (Mobile & Desktop) -->
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        meef: {
+                            light: '#eff6ff', // blue-50
+                            DEFAULT: '#2563eb', // blue-600
+                            dark: '#1e3a8a', // blue-900
+                            accent: '#3b82f6' // blue-500
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Styles pour le Drag & Drop */
+        .draggable-item {
+            cursor: grab;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .draggable-item:active {
+            cursor: grabbing;
+        }
+        .sortable-ghost {
+            opacity: 0.4;
+            background-color: #cbd5e1;
+        }
+        .sortable-drag {
+            cursor: grabbing !important;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        
+        /* Flèches entre les éléments de la zone cible */
+        #target-zone .draggable-item::after {
+            content: '\f061'; /* FontAwesome arrow-right */
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            position: absolute;
+            right: -24px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+        }
+        #target-zone .draggable-item:last-child::after {
+            content: none;
+        }
+        #target-zone .draggable-item {
+            position: relative;
+            margin-right: 28px;
+            margin-bottom: 8px;
+            border-color: #2563eb; 
+            background-color: #eff6ff;
+            color: #1e3a8a;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-meef-dark text-white p-6 shadow-md">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight">Module Technologie - CRPE</h1>
+                <p class="text-sm text-blue-200 mt-1">Focus : Flux d'énergie et Chaîne d'action</p>
+            </div>
+            <div class="text-right hidden sm:block">
+                <p class="font-semibold text-lg" id="score-display">Score : 0/0</p>
+                <p class="text-xs text-blue-200">Niveau : Master MEEF 1er degré</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Progress Bar -->
+    <div class="w-full bg-gray-200 h-2">
+        <div id="progress-bar" class="bg-meef h-2 transition-all duration-500" style="width: 0%"></div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex-grow flex items-center justify-center p-4">
+        <div class="max-w-4xl w-full bg-white rounded-xl shadow-lg p-6 sm:p-10 relative">
+            
+            <!-- Compteur -->
+            <div class="absolute top-0 right-0 bg-meef text-white px-4 py-1 rounded-bl-lg rounded-tr-xl font-bold text-sm">
+                Question <span id="current-q-num">1</span> / 10
+            </div>
+
+            <!-- Conteneur Question -->
+            <div id="question-container" class="mb-8 mt-4">
+                <h2 id="question-text" class="text-xl sm:text-2xl font-semibold text-meef-dark mb-6 leading-snug">
+                    Chargement...
+                </h2>
+                <div id="interaction-zone" class="w-full"></div>
+            </div>
+
+            <!-- Boutons -->
+            <div class="flex flex-wrap items-center justify-between gap-4 mt-8 pt-6 border-t border-gray-100">
+                <button id="hint-btn" class="flex items-center text-meef-accent hover:text-meef-dark transition-colors text-sm font-medium focus:outline-none">
+                    <i class="fa-solid fa-lightbulb mr-2"></i> Demander un indice
+                </button>
+                
+                <button id="validate-btn" class="bg-meef hover:bg-meef-dark text-white font-semibold py-2 px-6 rounded-lg shadow transition-colors focus:outline-none hidden">
+                    Valider ma réponse
+                </button>
+
+                <button id="next-btn" class="bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2 px-6 rounded-lg shadow transition-colors hidden">
+                    Question suivante <i class="fa-solid fa-arrow-right ml-2"></i>
+                </button>
+            </div>
+
+            <!-- Indice -->
+            <div id="hint-container" class="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg hidden">
+                <p class="text-sm text-yellow-800"><i class="fa-solid fa-circle-info mr-2"></i> <strong>Indice :</strong> <span id="hint-text"></span></p>
+            </div>
+
+            <!-- Feedback -->
+            <div id="feedback-container" class="mt-6 p-5 rounded-lg hidden border-l-4">
+                <div class="flex items-start">
+                    <div id="feedback-icon" class="text-2xl mr-4 mt-1"></div>
+                    <div>
+                        <h3 id="feedback-title" class="text-lg font-bold mb-1"></h3>
+                        <p id="feedback-text" class="text-slate-700 leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // ---------------------------------------------------------
+        // BASE DE DONNÉES DES QUESTIONS (100% Chaîne d'énergie)
+        // ---------------------------------------------------------
+        const quizData = [
+            {
+                type: "order",
+                question: "Glissez-déposez les 4 fonctions techniques de la chaîne d'énergie pour les placer dans l'ordre chronologique de la chaîne d'action.",
+                items: ["Convertir", "Alimenter", "Transmettre", "Distribuer"],
+                correctOrder: ["Alimenter", "Distribuer", "Convertir", "Transmettre"],
+                hint: "Pensez au cheminement : on récupère l'énergie, on la laisse passer, on la transforme, puis on l'envoie vers l'extérieur.",
+                feedback: "L'ordre exact est : <strong>Alimenter ➔ Distribuer ➔ Convertir ➔ Transmettre</strong>. Cet enchaînement permet le passage de l'énergie d'entrée jusqu'à l'effet final attendu par l'utilisateur."
+            },
+            {
+                type: "qcm",
+                question: "Dans une chaîne d'énergie, quelle est la définition générale du rôle de cette chaîne ?",
+                options: [
+                    "C'est la partie du système qui acquiert les événements extérieurs.",
+                    "C'est la partie du système qui transforme l'énergie pour obtenir l'action souhaitée.",
+                    "C'est la partie du système qui communique avec l'utilisateur via un voyant.",
+                    "C'est la partie qui traite les informations et prend les décisions."
+                ],
+                correctAnswer: 1,
+                hint: "Relisez les définitions de la fiche de connaissances. La chaîne d'énergie est le 'muscle' du système, pas son 'cerveau'.",
+                feedback: "La chaîne d'énergie est la partie du système qui <strong>transforme l'énergie pour obtenir l'action souhaitée</strong>. Les autres propositions correspondent à la chaîne d'information (Acquérir, Traiter, Communiquer)."
+            },
+            {
+                type: "order",
+                question: "Reconstituez la chaîne d'action matérielle d'une lampe de bureau classique en glissant les éléments dans le bon ordre (de l'entrée à la sortie).",
+                items: ["Lampe (Ampoule)", "Abat-jour / Réflecteur", "Câble et Prise", "Interrupteur"],
+                correctOrder: ["Câble et Prise", "Interrupteur", "Lampe (Ampoule)", "Abat-jour / Réflecteur"],
+                hint: "L'électricité arrive d'abord du mur, est coupée ou laissée passée, crée de la lumière, qui est ensuite dirigée.",
+                feedback: "1. <strong>Câble et Prise</strong> (Alimenter)<br>2. <strong>Interrupteur</strong> (Distribuer)<br>3. <strong>Lampe/Ampoule</strong> (Convertir en lumière)<br>4. <strong>Abat-jour</strong> (Transmettre)."
+            },
+            {
+                type: "qcm",
+                question: "Quel composant réalise typiquement la fonction « Distribuer » dans un circuit électrique simple ou un système automatisé ?",
+                options: [
+                    "Une prise électrique murale",
+                    "Un interrupteur ou une interface de puissance",
+                    "Une ampoule LED",
+                    "Un réflecteur métallique"
+                ],
+                correctAnswer: 1,
+                hint: "Cette fonction a pour but d'autoriser ou d'interrompre le passage de l'énergie.",
+                feedback: "C'est l'<strong>interrupteur</strong> (dans un système manuel) ou l'<strong>interface de puissance</strong> comme un relais (dans un système automatisé) qui assure la fonction Distribuer en agissant comme une porte pour l'énergie électrique."
+            },
+            {
+                type: "order",
+                question: "Glissez-déposez les différentes formes d'énergie dans l'ordre de leur transformation au sein d'un système d'éclairage.",
+                items: ["Énergie électrique (dans le circuit)", "Énergie de sortie (éclairer)", "Électricité (Entrée / Consommée)", "Énergie rayonnante / lumineuse"],
+                correctOrder: ["Électricité (Entrée / Consommée)", "Énergie électrique (dans le circuit)", "Énergie rayonnante / lumineuse", "Énergie de sortie (éclairer)"],
+                hint: "L'énergie entre depuis le réseau de la maison, circule dans les fils, est convertie par l'ampoule, puis accomplit sa fonction.",
+                feedback: "L'<strong>électricité</strong> entre dans le système (Alimenter). Elle reste sous forme d'<strong>énergie électrique</strong> (Distribuer). Elle est transformée en <strong>énergie rayonnante/lumineuse</strong> par la lampe (Convertir). Enfin, elle devient l'<strong>énergie de sortie</strong> utile pour éclairer (Transmettre)."
+            },
+            {
+                type: "qcm",
+                question: "L'utilisation de l'énergie par un objet technique a pour but de satisfaire un besoin. Comment nomme-t-on le résultat final attendu (ex: Éclairer l'environnement proche) ?",
+                options: [
+                    "L'énergie électrique consommée",
+                    "La fonction de traitement",
+                    "L'ordre de commande",
+                    "La fonction d'usage"
+                ],
+                correctAnswer: 3,
+                hint: "C'est la raison pour laquelle l'objet a été fabriqué et acheté par l'utilisateur.",
+                feedback: "Il s'agit de la <strong>fonction d'usage</strong>. Toute la chaîne d'énergie a pour unique but de satisfaire cette fonction (ici, l'action finale d'éclairer)."
+            },
+            {
+                type: "qcm",
+                question: "Que se passe-t-il exactement lors de la fonction « Convertir » dans le cas d'une lampe ?",
+                options: [
+                    "L'énergie lumineuse est stockée dans un condensateur.",
+                    "L'énergie électrique est transformée en énergie rayonnante (lumière).",
+                    "Le courant électrique est distribué vers la prise murale.",
+                    "La lumière est dirigée vers le bureau par l'abat-jour."
+                ],
+                correctAnswer: 1,
+                hint: "Convertir signifie changer la nature physique de l'énergie.",
+                feedback: "La fonction Convertir <strong>transforme l'énergie électrique en énergie rayonnante</strong> (ou lumineuse). C'est le cœur de l'action physique de l'objet technique."
+            },
+            {
+                type: "order",
+                question: "Associez l'action physique concrète à sa position dans la chaîne en les glissant dans le bon ordre chronologique.",
+                items: ["Changement de la forme de l'énergie", "Connexion à la source d'énergie", "Envoi et direction vers l'environnement", "Autorisation du passage de l'énergie"],
+                correctOrder: ["Connexion à la source d'énergie", "Autorisation du passage de l'énergie", "Changement de la forme de l'énergie", "Envoi et direction vers l'environnement"],
+                hint: "Faites le parallèle avec : Alimenter -> Distribuer -> Convertir -> Transmettre.",
+                feedback: "1. <strong>Connexion</strong> (Alimenter)<br>2. <strong>Autorisation de passage</strong> (Distribuer)<br>3. <strong>Changement de forme</strong> (Convertir)<br>4. <strong>Envoi vers l'environnement</strong> (Transmettre)."
+            },
+            {
+                type: "qcm",
+                question: "Un objet composé d'une simple prise, d'un interrupteur manuel, d'un fil et d'une ampoule est-il un système automatisé ?",
+                options: [
+                    "Oui, car il utilise de l'électricité.",
+                    "Oui, car il possède une chaîne d'information.",
+                    "Non, il est composé uniquement d'une chaîne d'énergie.",
+                    "Non, car il lui manque la fonction Convertir."
+                ],
+                correctAnswer: 2,
+                hint: "Un système est automatisé s'il prend des décisions seul (chaîne d'information). Ici, c'est l'humain qui appuie sur l'interrupteur.",
+                feedback: "<strong>Non</strong>, car cet objet est composé <strong>uniquement d'une chaîne d'énergie</strong>. Pour être automatisé, il devrait posséder une chaîne d'information (ex: un détecteur de présence qui décide d'allumer la lumière)."
+            },
+            {
+                type: "order",
+                question: "Reconstituez la fin de la chaîne matérielle pour qu'elle produise la lumière, en partant de l'interrupteur.",
+                items: ["Énergie lumineuse", "Lampe", "Énergie électrique (autorisée)", "Interrupteur"],
+                correctOrder: ["Interrupteur", "Énergie électrique (autorisée)", "Lampe", "Énergie lumineuse"],
+                hint: "L'interrupteur laisse passer quoi ? Qui va vers quel composant ? Pour produire quoi ?",
+                feedback: "L'<strong>Interrupteur</strong> laisse passer l'<strong>Énergie électrique</strong>, qui arrive à la <strong>Lampe</strong>, laquelle produit au final l'<strong>Énergie lumineuse</strong>."
+            }
+        ];
+
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let isAnswered = false;
+        
+        let sortableSource, sortableTarget; // Instances de SortableJS
+
+        const questionText = document.getElementById('question-text');
+        const interactionZone = document.getElementById('interaction-zone');
+        const currentQNum = document.getElementById('current-q-num');
+        const progressBar = document.getElementById('progress-bar');
+        const scoreDisplay = document.getElementById('score-display');
+        
+        const hintBtn = document.getElementById('hint-btn');
+        const hintContainer = document.getElementById('hint-container');
+        const hintText = document.getElementById('hint-text');
+        
+        const validateBtn = document.getElementById('validate-btn');
+        const nextBtn = document.getElementById('next-btn');
+        
+        const feedbackContainer = document.getElementById('feedback-container');
+        const feedbackIcon = document.getElementById('feedback-icon');
+        const feedbackTitle = document.getElementById('feedback-title');
+        const feedbackText = document.getElementById('feedback-text');
+
+        function initApp() {
+            loadQuestion();
+            hintBtn.addEventListener('click', showHint);
+            validateBtn.addEventListener('click', validateAnswer);
+            nextBtn.addEventListener('click', nextQuestion);
+        }
+
+        function loadQuestion() {
+            const q = quizData[currentQuestionIndex];
+            isAnswered = false;
+            
+            currentQNum.textContent = currentQuestionIndex + 1;
+            progressBar.style.width = `${((currentQuestionIndex) / quizData.length) * 100}%`;
+            questionText.innerHTML = q.question;
+            
+            interactionZone.innerHTML = '';
+            hintContainer.classList.add('hidden');
+            feedbackContainer.classList.add('hidden');
+            validateBtn.classList.add('hidden');
+            nextBtn.classList.add('hidden');
+            hintBtn.classList.remove('hidden');
+
+            if (q.type === 'qcm') {
+                renderQCM(q);
+            } else if (q.type === 'order') {
+                renderDragDrop(q);
+            }
+        }
+
+        function renderQCM(q) {
+            const grid = document.createElement('div');
+            grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+            
+            q.options.forEach((option, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'qcm-option bg-white border-2 border-slate-200 text-slate-700 p-4 rounded-xl text-left hover:border-meef-accent hover:bg-meef-light transition-all focus:outline-none';
+                btn.innerHTML = `<span class="inline-block w-8 h-8 bg-slate-100 text-slate-500 rounded-full text-center leading-8 mr-3 font-bold">${String.fromCharCode(65 + index)}</span> ${option}`;
+                
+                btn.onclick = () => {
+                    if (isAnswered) return;
+                    document.querySelectorAll('.qcm-option').forEach(el => {
+                        el.classList.remove('border-meef', 'bg-meef-light', 'ring-2', 'ring-meef-accent');
+                        el.classList.add('border-slate-200');
+                    });
+                    btn.classList.remove('border-slate-200');
+                    btn.classList.add('border-meef', 'bg-meef-light', 'ring-2', 'ring-meef-accent');
+                    
+                    interactionZone.dataset.selected = index;
+                    validateBtn.classList.remove('hidden');
+                };
+                grid.appendChild(btn);
+            });
+            interactionZone.appendChild(grid);
+        }
+
+        function renderDragDrop(q) {
+            const container = document.createElement('div');
+            container.className = 'flex flex-col gap-6';
+
+            // Instruction visuelle
+            const instruction = document.createElement('p');
+            instruction.className = 'text-sm text-slate-500 italic bg-slate-100 p-3 rounded-lg border border-slate-200';
+            instruction.innerHTML = '<i class="fa-solid fa-hand-pointer mr-2 text-meef-accent"></i> <strong>Glissez et déposez</strong> les éléments de la zone grise vers la zone encadrée en pointillé pour former votre chaîne.';
+            container.appendChild(instruction);
+
+            // Zone Source (Banque de mots)
+            const sourceWrapper = document.createElement('div');
+            sourceWrapper.innerHTML = '<h3 class="text-sm font-bold text-slate-500 uppercase mb-2">Éléments à placer :</h3>';
+            const sourceZone = document.createElement('div');
+            sourceZone.className = 'flex flex-wrap gap-3 p-4 bg-slate-200 rounded-xl min-h-[80px] border-2 border-transparent';
+            sourceZone.id = 'source-zone';
+            
+            const shuffledItems = [...q.items].sort(() => Math.random() - 0.5);
+            shuffledItems.forEach(itemText => {
+                const item = document.createElement('div');
+                item.className = 'draggable-item bg-white border-2 border-slate-300 px-4 py-2 rounded-lg shadow-sm font-medium text-slate-700 flex items-center gap-2 select-none';
+                item.innerHTML = `<i class="fa-solid fa-grip-vertical text-slate-400 mr-1"></i> ${itemText}`;
+                item.dataset.value = itemText;
+                sourceZone.appendChild(item);
+            });
+            sourceWrapper.appendChild(sourceZone);
+
+            // Zone Cible (Réponse)
+            const targetWrapper = document.createElement('div');
+            targetWrapper.innerHTML = '<h3 class="text-sm font-bold text-meef-dark uppercase mb-2">Votre chaîne d\'action :</h3>';
+            const targetZone = document.createElement('div');
+            targetZone.className = 'flex flex-wrap items-center p-4 border-2 border-dashed border-meef-accent rounded-xl bg-meef-light bg-opacity-30 min-h-[90px] gap-y-3 pb-2';
+            targetZone.id = 'target-zone';
+            targetWrapper.appendChild(targetZone);
+            
+            container.appendChild(sourceWrapper);
+            container.appendChild(targetWrapper);
+            interactionZone.appendChild(container);
+
+            // Initialisation de SortableJS
+            sortableSource = new Sortable(sourceZone, {
+                group: 'shared',
+                animation: 150,
+                ghostClass: 'sortable-ghost',
+                dragClass: 'sortable-drag'
+            });
+
+            sortableTarget = new Sortable(targetZone, {
+                group: 'shared',
+                animation: 150,
+                ghostClass: 'sortable-ghost',
+                onSort: () => {
+                    // Afficher le bouton valider si tous les éléments sont placés
+                    if (targetZone.children.length === q.items.length) {
+                        validateBtn.classList.remove('hidden');
+                        targetZone.classList.add('bg-white');
+                    } else {
+                        validateBtn.classList.add('hidden');
+                        targetZone.classList.remove('bg-white');
+                    }
+                }
+            });
+        }
+
+        function validateAnswer() {
+            if (isAnswered) return;
+            isAnswered = true;
+            validateBtn.classList.add('hidden');
+            hintBtn.classList.add('hidden');
+            nextBtn.classList.remove('hidden');
+
+            const q = quizData[currentQuestionIndex];
+            let isCorrect = false;
+
+            if (q.type === 'qcm') {
+                const selectedIndex = parseInt(interactionZone.dataset.selected);
+                isCorrect = (selectedIndex === q.correctAnswer);
+                
+                document.querySelectorAll('.qcm-option').forEach((opt, idx) => {
+                    opt.style.cursor = 'default';
+                    opt.onclick = null;
+                    
+                    if (idx === q.correctAnswer) {
+                        opt.classList.remove('border-slate-200', 'border-meef', 'bg-meef-light');
+                        opt.classList.add('border-green-500', 'bg-green-50', 'text-green-800');
+                        opt.innerHTML += ' <i class="fa-solid fa-check text-green-600 float-right mt-1"></i>';
+                    } else if (idx === selectedIndex && !isCorrect) {
+                        opt.classList.remove('border-meef', 'bg-meef-light');
+                        opt.classList.add('border-red-500', 'bg-red-50', 'text-red-800');
+                        opt.innerHTML += ' <i class="fa-solid fa-xmark text-red-600 float-right mt-1"></i>';
+                    } else {
+                        opt.classList.add('opacity-50');
+                    }
+                });
+
+            } else if (q.type === 'order') {
+                // Désactiver le drag & drop
+                sortableSource.option("disabled", true);
+                sortableTarget.option("disabled", true);
+                
+                const targetZoneItems = Array.from(document.getElementById('target-zone').children);
+                const userOrder = targetZoneItems.map(item => item.dataset.value);
+                
+                isCorrect = JSON.stringify(userOrder) === JSON.stringify(q.correctOrder);
+
+                targetZoneItems.forEach((item, idx) => {
+                    item.style.cursor = 'default';
+                    // Nettoyer l'icône de drag
+                    item.innerHTML = item.dataset.value; 
+                    
+                    if (item.dataset.value === q.correctOrder[idx]) {
+                        item.classList.replace('border-meef', 'border-green-500');
+                        item.classList.replace('bg-meef-light', 'bg-green-100');
+                        item.classList.replace('text-1e3a8a', 'text-green-800');
+                        item.innerHTML += ' <i class="fa-solid fa-check ml-2 text-green-600"></i>';
+                    } else {
+                        item.classList.replace('border-meef', 'border-red-500');
+                        item.classList.replace('bg-meef-light', 'bg-red-100');
+                        item.innerHTML += ' <i class="fa-solid fa-xmark ml-2 text-red-600"></i>';
+                    }
+                });
+            }
+
+            if (isCorrect) score++;
+            updateScoreDisplay();
+            showFeedback(isCorrect, q.feedback);
+        }
+
+        function showHint() {
+            const q = quizData[currentQuestionIndex];
+            hintText.textContent = q.hint;
+            hintContainer.classList.remove('hidden');
+            hintBtn.classList.add('hidden');
+        }
+
+        function showFeedback(isCorrect, feedbackHtml) {
+            feedbackContainer.classList.remove('hidden', 'border-green-500', 'bg-green-50', 'border-red-500', 'bg-red-50');
+            
+            if (isCorrect) {
+                feedbackContainer.classList.add('border-green-500', 'bg-green-50');
+                feedbackIcon.innerHTML = '<i class="fa-solid fa-circle-check text-green-500"></i>';
+                feedbackTitle.textContent = 'Excellente réponse !';
+                feedbackTitle.className = 'text-lg font-bold mb-1 text-green-800';
+            } else {
+                feedbackContainer.classList.add('border-red-500', 'bg-red-50');
+                feedbackIcon.innerHTML = '<i class="fa-solid fa-circle-xmark text-red-500"></i>';
+                feedbackTitle.textContent = 'Ce n\'est pas tout à fait ça.';
+                feedbackTitle.className = 'text-lg font-bold mb-1 text-red-800';
+            }
+
+            feedbackText.innerHTML = feedbackHtml;
+            feedbackContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function updateScoreDisplay() {
+            scoreDisplay.textContent = `Score : ${score}/${currentQuestionIndex + 1}`;
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < quizData.length) {
+                loadQuestion();
+            } else {
+                showFinalResults();
+            }
+        }
+
+        function showFinalResults() {
+            progressBar.style.width = '100%';
+            currentQNum.parentElement.classList.add('hidden');
+            
+            let message = '';
+            let icon = '';
+            let colorClass = '';
+            const percentage = (score / quizData.length) * 100;
+
+            if (percentage >= 80) {
+                message = "Parfait ! La chaîne d'énergie et ses fonctions (Alimenter, Distribuer, Convertir, Transmettre) n'ont plus de secret pour vous.";
+                icon = '<i class="fa-solid fa-graduation-cap text-6xl text-green-500 mb-4"></i>';
+                colorClass = 'text-green-600';
+            } else if (percentage >= 50) {
+                message = "Bon travail ! Vous avez compris les bases de la chaîne d'action. Une petite relecture pour affiner la terminologie vous sera utile.";
+                icon = '<i class="fa-solid fa-book-open text-6xl text-blue-500 mb-4"></i>';
+                colorClass = 'text-blue-600';
+            } else {
+                message = "C'est un bon début mais des confusions persistent. N'hésitez pas à revoir le schéma des flux de la lampe de bureau.";
+                icon = '<i class="fa-solid fa-pen-ruler text-6xl text-orange-500 mb-4"></i>';
+                colorClass = 'text-orange-600';
+            }
+
+            questionText.innerHTML = "Bilan : Chaîne d'Énergie";
+            
+            interactionZone.innerHTML = `
+                <div class="text-center py-8">
+                    ${icon}
+                    <h2 class="text-4xl font-black ${colorClass} mb-2">${score} / ${quizData.length}</h2>
+                    <p class="text-lg text-slate-600 mt-4 max-w-lg mx-auto leading-relaxed">${message}</p>
+                    <button onclick="location.reload()" class="mt-8 bg-meef hover:bg-meef-dark text-white font-bold py-3 px-8 rounded-lg shadow-lg transition-transform transform hover:-translate-y-1">
+                        <i class="fa-solid fa-rotate-right mr-2"></i> Recommencer l'entraînement
+                    </button>
+                </div>
+            `;
+
+            hintBtn.classList.add('hidden');
+            validateBtn.classList.add('hidden');
+            nextBtn.classList.add('hidden');
+            hintContainer.classList.add('hidden');
+            feedbackContainer.classList.add('hidden');
+        }
+
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
